@@ -11,6 +11,8 @@ on:
     - cron: '47 10 * * 2,5'  # 05:47 Colombia
     - cron: '7 12 * * 2,5'   # 07:07 Colombia
     - cron: '37 12 * * 2,5'  # 07:37 Colombia
+    - cron: '7 15 * * 2,5'   # 10:07 Colombia (antes de la corrida de 11:43)
+    - cron: '7 18 * * 2,5'   # 13:07 Colombia (antes de la corrida final de 14:43)
   workflow_dispatch:            # botón "Run workflow" en la pestaña Actions
   push:
     branches: [main]
