@@ -156,6 +156,9 @@ def read_previous_one(path):
         vals = [ws.cell(r, c).value for c in range(1, 9)]
         if not any(v not in (None, '') for v in vals[1:8]):
             continue
+        # Fila sugerida (recomendación precargada) que no se apostó: no se arrastra al siguiente archivo.
+        if parse_money(vals[4]) is None and not vals[2] and not vals[7]:
+            continue
         rows.append({
             'fecha': vals[0], 'cual': vals[1], 'detalle': vals[2], 'casa': vals[3],
             'cuanto': parse_money(vals[4]), 'cuota': parse_odds(vals[5]), 'gano': won_value(vals[6]), 'porque': vals[7],
@@ -249,6 +252,11 @@ def sheet_mis_apuestas(ws, wb, start, prev_rows, picks, historial):
     ws['A1'].font = TITULO
     ws['A3'], ws['B3'] = 'Saldo con el que empezaste', start
     ws['B3'].fill, ws['B3'].number_format = EDITABLE, '$#,##0'
+    # Cada recomendación de este archivo queda precargada: solo falta escribir cuánto y elegir si ganó.
+    sugeridas = [{'fecha': local_dt(p['date']).strftime('%d/%m'), 'cual': pick_text(p), 'detalle': None, 'casa': None,
+                  'cuanto': None, 'cuota': round(p['refOdds'], 2), 'gano': None, 'porque': None} for p in picks]
+    ya = {(r['cual']) for r in prev_rows}
+    prev_rows = list(prev_rows) + [r for r in sugeridas if r['cual'] not in ya]
     end = FIRST_ROW + len(prev_rows) + EMPTY_ROWS - 1
     rng = lambda col: f'{col}{FIRST_ROW}:{col}{end}'
     summary = [
@@ -319,6 +327,8 @@ def sheet_mis_apuestas(ws, wb, start, prev_rows, picks, historial):
     dv_cual = DataValidation(type='list', formula1=f'=Listas!$A$1:$A${len(opts)}', allow_blank=True)
     dv_casa = DataValidation(type='list', formula1='"BetPlay,Rushbet,Otra"', allow_blank=True)
     dv_gano = DataValidation(type='list', formula1='"Sí,No,Devuelta"', allow_blank=True)
+    ws['A5'] = 'Las recomendaciones ya vienen anotadas: escribe cuánto apostaste y elige en la lista si ganó. Las que no apuestes, déjalas en blanco.'
+    ws['A5'].font = Font(italic=True)
     for dv, col in ((dv_cual, 'B'), (dv_casa, 'D'), (dv_gano, 'G')):
         ws.add_data_validation(dv)
         dv.add(rng(col))
@@ -384,6 +394,37 @@ def sheet_historial(ws, historial):
     ws.freeze_panes = f'A{top + 1}'
 
 
+def sheet_crecimiento(ws, saldo, semanas=26):
+    ws['A1'] = 'Crecimiento ideal — si cada día de apuestas ganas la meta'
+    ws['A1'].font = TITULO
+    datos = [('Saldo de hoy', saldo, '$#,##0'), ('Meta por día de apuestas', 0.10, '0%'),
+             ('Días de apuestas por semana', 2, '0')]
+    for i, (k, v, f) in enumerate(datos, start=3):
+        ws.cell(i, 1, k).font = NEGRITA
+        c = ws.cell(i, 2, v)
+        c.fill, c.number_format = EDITABLE, f
+    ws['A7'] = ('Es el mejor caso: supone que nunca pierdes. Con cuotas de 1,20 una sola apuesta perdida borra unas '
+                '5 ganadas, así que el saldo real irá por debajo de esta línea. Cambia las celdas amarillas y todo se recalcula.')
+    ws['A7'].alignment = AJUSTE
+    ws['A7'].font = Font(italic=True)
+    ws.merge_cells('A7:E8')
+    ws.row_dimensions[7].height = 30
+    header(ws, 10, ['Semana', 'Saldo ideal', 'Ganancia acumulada'], [30, 14, 18])
+    for n in range(semanas + 1):
+        r = 11 + n
+        ws.cell(r, 1, n)
+        ws.cell(r, 2, f'=ROUND($B$3*(1+$B$4)^($B$5*A{r}),0)').number_format = '$#,##0'
+        ws.cell(r, 3, f'=B{r}-$B$3').number_format = '$#,##0'
+    ch = LineChart()
+    ch.title = 'Saldo ideal semana a semana'
+    ch.y_axis.title, ch.x_axis.title = 'Pesos', 'Semana'
+    ch.add_data(Reference(ws, min_col=2, min_row=10, max_row=11 + semanas), titles_from_data=True)
+    ch.set_categories(Reference(ws, min_col=1, min_row=11, max_row=11 + semanas))
+    ch.height, ch.width = 9, 18
+    ch.legend = None
+    ws.add_chart(ch, 'E3')
+
+
 CHUNK = 30000  # una celda de Excel admite hasta 32.767 caracteres
 
 
@@ -433,6 +474,7 @@ def build(data, anterior, salida):
     hist = wb.create_sheet('Historial')
     sheet_mis_apuestas(mis, wb, start, prev_rows, data['picks'], data.get('historial', []))
     sheet_historial(hist, data.get('historial', []))
+    sheet_crecimiento(wb.create_sheet('Crecimiento ideal', 1), saldo)
     write_history(wb, data.get('historial', []))
     os.makedirs(os.path.dirname(os.path.abspath(salida)), exist_ok=True)
     wb.save(salida)
