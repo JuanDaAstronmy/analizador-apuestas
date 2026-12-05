@@ -191,7 +191,7 @@ def sheet_apuestas(ws, data, saldo):
     ws['A1'].font = TITULO
     ws['A2'], ws['B2'] = 'Mi saldo', saldo
     ws['B2'].fill, ws['B2'].font, ws['B2'].number_format = EDITABLE, NEGRITA, '$#,##0'
-    ws['C2'], ws['D2'] = 'Meta por apuesta (5 %)', '=0.05*B2'
+    ws['C2'], ws['D2'] = 'Ganancia buscada por apuesta (5 % del saldo)', '=0.05*B2'
     ws['E2'], ws['F2'] = 'Apuesta mínima', MINIMO
     ws['D2'].number_format = ws['F2'].number_format = '$#,##0'
     ws['A3'] = '=IF(B2<500,"Con menos de $500 no se puede apostar.","Escribe tu saldo real en la celda amarilla y todo se recalcula.")'
@@ -201,8 +201,8 @@ def sheet_apuestas(ws, data, saldo):
         ws['A4'].font = Font(bold=True, color='9C0006')
     cols = ['#', 'Fecha y hora (Colombia)', 'Liga', 'Partido', 'Apuesta', 'Tipo', 'Cuota esperada en tu casa',
             'Apuesta solo si tu casa paga al menos', '¿Qué tan probable?', 'Confianza', 'Cuánto apostar', 'Ganas si sale',
-            'Pierdes si falla', '¿Por qué?', 'Aviso']
-    header(ws, 6, cols, [4, 16, 22, 28, 34, 16, 11, 14, 13, 22, 12, 11, 11, 50, 24])
+            'Pierdes si falla', '¿Por qué?', 'Aviso', 'Parte de tu saldo que apuestas']
+    header(ws, 6, cols, [4, 16, 22, 28, 34, 16, 11, 14, 13, 22, 12, 11, 11, 50, 24, 12])
     for i, p in enumerate(data['picks'], start=1):
         r = 6 + i
         fill = VERDE if p['prob'] >= 0.85 else AMARILLO if p['prob'] >= 0.78 else GRIS
@@ -213,7 +213,8 @@ def sheet_apuestas(ws, data, saldo):
                 # El stake se calcula con la cuota mínima: si tu casa paga más, ganas un poco más.
                 f'=IF($B$2<{MINIMO},"—",ROUND(MIN($B$2,MAX({MINIMO},{META}*$B$2/(H{r}-1))),-1))',
                 f'=IF(ISNUMBER(K{r}),ROUND(K{r}*(H{r}-1),-1),"")', f'=IF(ISNUMBER(K{r}),K{r},"")', p['reason'],
-                f'=IF(AND(ISNUMBER(K{r}),K{r}>0.25*$B$2),"Esta apuesta es "&ROUND(K{r}/$B$2*100,0)&" % de tu saldo","")']
+                f'=IF(AND(ISNUMBER(K{r}),K{r}>0.25*$B$2),"Esta apuesta es "&ROUND(K{r}/$B$2*100,0)&" % de tu saldo","")',
+                f'=IF(ISNUMBER(K{r}),K{r}/$B$2,"")']
         for c, v in enumerate(vals, start=1):
             cell = ws.cell(r, c, v)
             cell.alignment = AJUSTE
@@ -221,6 +222,7 @@ def sheet_apuestas(ws, data, saldo):
                 cell.fill = fill
         for c in (11, 12, 13):
             ws.cell(r, c).number_format = '$#,##0'
+        ws.cell(r, 16).number_format = '0%'
     last = 6 + max(1, len(data['picks']))
     ws.conditional_formatting.add(f'K7:O{last}', FormulaRule(formula=['AND(ISNUMBER($K7),$K7>0.25*$B$2)'], fill=ROJO))
     ws.freeze_panes = 'A7'
@@ -395,10 +397,9 @@ def sheet_historial(ws, historial):
 
 
 def sheet_crecimiento(ws, saldo, semanas=26):
-    ws['A1'] = 'Crecimiento ideal — si cada día de apuestas ganas la meta'
+    ws['A1'] = 'Crecimiento ideal — si cada semana ganas la meta'
     ws['A1'].font = TITULO
-    datos = [('Saldo de hoy', saldo, '$#,##0'), ('Meta por día de apuestas', 0.10, '0%'),
-             ('Días de apuestas por semana', 2, '0')]
+    datos = [('Saldo de hoy', saldo, '$#,##0'), ('Meta de ganancia por semana (2 apuestas de 5 %)', 0.10, '0%')]
     for i, (k, v, f) in enumerate(datos, start=3):
         ws.cell(i, 1, k).font = NEGRITA
         c = ws.cell(i, 2, v)
@@ -413,7 +414,7 @@ def sheet_crecimiento(ws, saldo, semanas=26):
     for n in range(semanas + 1):
         r = 11 + n
         ws.cell(r, 1, n)
-        ws.cell(r, 2, f'=ROUND($B$3*(1+$B$4)^($B$5*A{r}),0)').number_format = '$#,##0'
+        ws.cell(r, 2, f'=ROUND($B$3*(1+$B$4)^A{r},0)').number_format = '$#,##0'
         ws.cell(r, 3, f'=B{r}-$B$3').number_format = '$#,##0'
     ch = LineChart()
     ch.title = 'Saldo ideal semana a semana'
