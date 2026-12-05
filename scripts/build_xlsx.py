@@ -397,9 +397,9 @@ def sheet_historial(ws, historial):
 
 
 def sheet_crecimiento(ws, saldo, semanas=26):
-    ws['A1'] = 'Crecimiento ideal — si cada semana ganas la meta'
+    ws['A1'] = 'Crecimiento ideal — si cada día de apuestas ganas la meta (2 días por semana)'
     ws['A1'].font = TITULO
-    datos = [('Saldo de hoy', saldo, '$#,##0'), ('Meta de ganancia por semana (2 apuestas de 5 %)', 0.10, '0%')]
+    datos = [('Saldo de hoy', saldo, '$#,##0'), ('Meta por día de apuestas (2 apuestas de 5 %)', 0.10, '0%')]
     for i, (k, v, f) in enumerate(datos, start=3):
         ws.cell(i, 1, k).font = NEGRITA
         c = ws.cell(i, 2, v)
@@ -410,17 +410,17 @@ def sheet_crecimiento(ws, saldo, semanas=26):
     ws['A7'].font = Font(italic=True)
     ws.merge_cells('A7:E8')
     ws.row_dimensions[7].height = 30
-    header(ws, 10, ['Semana', 'Saldo ideal', 'Ganancia acumulada'], [30, 14, 18])
-    for n in range(semanas + 1):
+    header(ws, 10, ['Semana - día de apuestas', 'Saldo ideal', 'Ganancia acumulada'], [30, 14, 18])
+    for n in range(2 * semanas + 1):
         r = 11 + n
-        ws.cell(r, 1, n)
-        ws.cell(r, 2, f'=ROUND($B$3*(1+$B$4)^A{r},0)').number_format = '$#,##0'
+        ws.cell(r, 1, 'Hoy' if n == 0 else f'Semana {(n + 1) // 2} - {2 - n % 2}')
+        ws.cell(r, 2, f'=ROUND($B$3*(1+$B$4)^{n},0)').number_format = '$#,##0'
         ws.cell(r, 3, f'=B{r}-$B$3').number_format = '$#,##0'
     ch = LineChart()
-    ch.title = 'Saldo ideal semana a semana'
-    ch.y_axis.title, ch.x_axis.title = 'Pesos', 'Semana'
-    ch.add_data(Reference(ws, min_col=2, min_row=10, max_row=11 + semanas), titles_from_data=True)
-    ch.set_categories(Reference(ws, min_col=1, min_row=11, max_row=11 + semanas))
+    ch.title = 'Saldo ideal día de apuestas a día de apuestas'
+    ch.y_axis.title, ch.x_axis.title = 'Pesos', 'Semana - día'
+    ch.add_data(Reference(ws, min_col=2, min_row=10, max_row=11 + 2 * semanas), titles_from_data=True)
+    ch.set_categories(Reference(ws, min_col=1, min_row=11, max_row=11 + 2 * semanas))
     ch.height, ch.width = 9, 18
     ch.legend = None
     ws.add_chart(ch, 'E3')
